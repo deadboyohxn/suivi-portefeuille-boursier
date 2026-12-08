@@ -16,11 +16,28 @@ def get_instruments(engine):
     return lignes
 
 
+
+
+def get_last_date(engine, instrument_id):
+        """Renvoie la dernière date_cours en base pour cet instrument, ou None s'il n'a aucun prix."""
+        requete = text("""
+            SELECT MAX(date_cours)
+            FROM prix_journaliers
+            WHERE instrument_id = :instrument_id
+        """)
+
+        with engine.connect() as conn:
+            derniere_date = conn.execute(requete, {"instrument_id": instrument_id}).scalar()
+
+        return derniere_date
+
+
 if __name__ == "__main__":
     engine = get_engine()
     instruments = get_instruments(engine)
 
     for instrument_id, ticker in instruments:
-        print(f"id :{instrument_id} ; nom du ticker : {ticker} " )          # affiche l'id et le ticker sur une ligne
+        derniere_date = get_last_date(engine, instrument_id)          # appelle ta nouvelle fonction
+        print(f"{ticker} : dernière date en base = {derniere_date}")
 
-    print(f"Total : {len(instruments)} instrument")              # affiche le nombre total d'instruments (indice : len)
+    print(f"Total : {len(instruments)} instruments")
