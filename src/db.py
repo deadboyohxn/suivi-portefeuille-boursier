@@ -37,7 +37,7 @@ def get_engine():
 
 
 if __name__ == "__main__":
-    engine = get_engine()
-    with engine.connect() as conn:
-        resultat = conn.execute(text("SELECT current_database(), version();")).fetchone()
+    engine = get_engine()     # crée l'objet capable de se connecter
+    with engine.connect() as conn:  # ouvre une vraie connexion (fermée automatiquement à la fin du with) 
+        resultat = conn.execute(text("SELECT current_database(), version();")).fetchone()  # envoie une requête à PostgreSQL et récupère la 1re ligne
         print(resultat)
