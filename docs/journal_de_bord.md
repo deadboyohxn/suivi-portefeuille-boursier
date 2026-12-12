@@ -143,7 +143,97 @@ Résultat du test des tickers (depuis le 01/01/2019) :
 - **Ordre des scripts** : on supprime d'abord les tables qui dépendent des autres, on crée d'abord celles dont les autres dépendent.
 - **Auto-jointure** : joindre une table avec elle-même (action ↔ son indice).
 
-### Prochaine étape : J2
-Script d'ingestion Python → PostgreSQL : propre, réexécutable sans doublons (`ON CONFLICT`), mise à jour incrémentale par ticker, gestion des erreurs.
+---
+
+## J2 — Script d'ingestion Python → PostgreSQL (7 → 13 décembre 2026) ✅
+
+### Objectif
+Écrire un script qui remplit `prix_journaliers` pour tous les instruments : **réexécutable sans doublons** (idempotent), **incrémental** (repart de la dernière date de chaque ticker), **robuste** (un ticker en erreur n'arrête pas les autres) et **lisible** (fonctions courtes, logs, résumé).
+
+### Ce qui a été fait
+
+**1. Module de connexion** (`src/db.py`)
+- `get_engine()` lit les 5 variables du `.env`, vérifie qu'aucune ne manque (erreur explicite sinon), construit l'URL avec `URL.create()` et renvoie un engine SQLAlchemy.
+- Bloc de test sous `if __name__ == "__main__":` : `SELECT current_database(), version();` → `tracker_db`, PostgreSQL 18.6.
+
+**2. Script d'ingestion** (`src/ingestion.py`), une fonction = une responsabilité
+
+| Fonction | Rôle |
+|---|---|
+| `get_instruments(engine)` | Lit la liste des `(instrument_id, ticker)` dans la table `instruments` |
+| `get_last_date(engine, instrument_id)` | `MAX(date_cours)` en base pour cet instrument, ou `None` s'il n'a encore aucun prix |
+| `download_prices(ticker, start)` | Télécharge les cours avec yfinance et les met au format de `prix_journaliers` (noms de colonnes, date sans fuseau, lignes sans clôture supprimées) |
+| `insert_prices(engine, df)` | `INSERT ... ON CONFLICT (instrument_id, date_cours) DO NOTHING` en une transaction ; renvoie le nombre de lignes réellement insérées |
+| `main()` | Pour chaque instrument : date de départ → téléchargement → ajout de `instrument_id` → insertion → log ; `try/except` par ticker ; résumé final |
+
+```
+instruments ──> pour chaque ticker :
+   dernière date en base ? ── None ──> depuis 2019-01-01
+                            └─ date ──> depuis le lendemain
+   → yfinance → nettoyage → INSERT ... ON CONFLICT DO NOTHING → log
+→ résumé : total inséré + tickers en échec
+```
+
+### Résultats
+- **Test unitaire de l'insertion** (AIR.PA, novembre–décembre 2026) : 1er essai **30 lignes**, 2e essai **0 ligne** → idempotence prouvée. Les 30 lignes correspondent exactement aux jours ouvrés (21 en novembre à partir du 2 + 9 en décembre), le 11 novembre inclus (Euronext ouvert).
+- **Chargement complet** : **20 174 lignes** pour les 10 instruments depuis le 1er janvier 2019. Cohérent avec le test du J1 (≈ 20 100 lignes) + les séances écoulées depuis.
+- **2e lancement** : **0 ligne insérée** pour les 10 tickers.
+- Prix stockés avec exactement 4 décimales (`191.7200` au lieu du `191.720001` de pandas) : le `NUMERIC(12,4)` arrondit à l'insertion.
+
+### Choix techniques et justifications
+
+| Choix | Pourquoi |
+|---|---|
+| Module `db.py` séparé | Principe DRY (*Don't Repeat Yourself*) : les scripts du J3 et du J4 réutiliseront `get_engine()` sans dupliquer le code de connexion. |
+| `URL.create()` plutôt qu'une f-string | Gère les caractères spéciaux du mot de passe (`@`, `:`, `/`) qui casseraient une URL écrite à la main. |
+| Vérification des variables du `.env` au démarrage | *Fail fast* : un message « DB_PASSWORD manquante » se corrige en 10 secondes, une erreur d'authentification obscure 50 lignes plus loin fait perdre du temps. |
+| Liste des tickers lue en base, jamais écrite dans le code | La table `instruments` est la source de vérité : ajouter une action en SQL suffit, le script la prend en compte tout seul. |
+| Incrémental **par ticker** (`MAX(date_cours)` de chaque instrument) | Les bourses n'ont pas le même calendrier (constaté au J1) : une date globale ferait rater des séances sur l'une des deux places. |
+| Requêtes paramétrées (`:instrument_id`) | Protège contre l'injection SQL ; bonne habitude même quand la valeur vient de ma propre base. |
+| `.dt.date` sur la date yfinance, jamais de conversion en UTC | yfinance donne minuit heure locale de la bourse ; minuit à Paris = 23 h UTC **la veille** : une conversion en UTC décalerait toutes les dates françaises d'un jour. |
+| Colonnes **gardées** listées explicitement (`df[[...]]`) plutôt que supprimées | Plus robuste : si yfinance ajoute une colonne un jour, elle est écartée automatiquement. |
+| `instrument_id` ajouté dans `main()`, pas dans `download_prices()` | `download_prices` ne connaît que le ticker ; seule `main` connaît à la fois le ticker et son id. Chaque fonction ne fait que ce qu'elle sait faire. |
+| Insertion groupée (`df.to_dict("records")` + un seul `execute`) | SQLAlchemy envoie toutes les lignes en un appel (*executemany*) au lieu de 2 000 requêtes une par une. |
+| `ON CONFLICT (instrument_id, date_cours) DO NOTHING` | Rend le script idempotent grâce à la clé primaire composée du J1. Deuxième filet de sécurité si la source renvoie des lignes déjà en base. |
+| `engine.begin()` pour écrire | Transaction : commit automatique si tout passe, rollback sinon. Jamais d'insertion à moitié faite pour un ticker. |
+| `try/except` **à l'intérieur** de la boucle | Un ticker en erreur est journalisé et listé dans le résumé, les autres continuent. |
+| `logging` plutôt que `print` | Horodatage et niveau (INFO / WARNING / ERROR) sur chaque message ; `logging.exception` affiche la trace complète d'une erreur. Configuration (`basicConfig`) dans le bloc `__main__` : c'est le rôle du programme lancé, pas du module. |
+
+### Problèmes rencontrés et solutions
+
+| Problème | Cause | Solution / leçon |
+|---|---|---|
+| `SyntaxError` sur `python src/db.py` | Commande tapée dans l'interpréteur Python (`>>>`) au lieu du terminal. | `exit()` pour sortir ; les commandes (`python`, `git`, `conda`) se tapent dans le terminal. |
+| `relation "prix_journaliers" does not exist` | Au J1, `01_schema.sql` s'était arrêté sur une erreur juste après la création d'`instruments` ; le script corrigé n'avait jamais été relancé en entier. Diagnostic par `information_schema.tables` : une seule table. | Relancer `01_schema.sql` puis `02_seed_instruments.sql` en entier. Après chaque modification d'un script de schéma, le relancer **en entier** et vérifier dans le catalogue. Vérifier l'état réel plutôt que supposer. |
+| Ancien test exécuté en plus du nouveau | Deux blocs `if __name__ == "__main__":` dans le même fichier (l'ancien n'avait pas été supprimé). | Un seul point d'entrée, tout en bas du fichier. |
+| `return get_instruments(requete)` | La fonction s'appelait elle-même → récursion infinie. | Une fonction renvoie son résultat (`return lignes`). |
+| `len(instrument_id)` | Variable de boucle (un entier) confondue avec la liste. | `len(instruments)` : la liste au pluriel, l'élément au singulier. |
+| `SELECT date_cours` sans `MAX` | Aurait renvoyé une date au hasard (pas d'ordre garanti sans `ORDER BY`) : bug invisible tant que la table est vide. | `SELECT MAX(date_cours)`. |
+| `"Hight"` dans le `rename` | Faute de frappe : `rename` ignore sans erreur les clés qui n'existent pas. | Erreur détectée plus loin (`KeyError`) : relire les noms de colonnes. |
+| Noms de colonnes sans guillemets dans `df[[...]]` et `dropna` | Python cherchait des variables, pas des textes. | En pandas, les noms de colonnes sont toujours des chaînes entre guillemets. |
+| Fonctions appelées sans arguments dans `main()` | `get_last_date()`, `download_prices()`… alors que leur `def` attend des paramètres (`TypeError`). | Un appel doit correspondre à la définition : regarder la ligne `def` et passer les valeurs, dans l'ordre. |
+| `start = timedelta(days=1)` | Une durée n'est pas une date. | `derniere_date + timedelta(days=1)` = le lendemain. |
+| Lignes de test AIR.PA (nov.–déc. 2026) restées en base | L'incrémental serait reparti du 12 décembre et n'aurait jamais chargé 2019 → octobre 2026 pour AIR.PA. | `DELETE FROM prix_journaliers;` avant le chargement complet. L'incrémental suppose des données continues depuis la date de départ : il ne comble jamais un trou. |
+
+### Notions clés retenues
+- **Idempotence** : un traitement qu'on peut relancer sans changer le résultat ; qualité n°1 d'un pipeline.
+- **Chargement incrémental vs complet** (*incremental load* / *full load*) et l'hypothèse de continuité de l'incrémental.
+- **Upsert** : `INSERT ... ON CONFLICT DO NOTHING` / `DO UPDATE` ; les colonnes du `ON CONFLICT` doivent correspondre à une contrainte `PRIMARY KEY` ou `UNIQUE`.
+- **Transaction** : tout ou rien (`engine.begin()` → commit ou rollback).
+- **Requêtes paramétrées** contre l'injection SQL.
+- **`if __name__ == "__main__"`** : séparer le code réutilisable (les fonctions) du code exécuté (le point d'entrée) ; importer un module ne doit pas déclencher d'effets de bord.
+- **Portée d'une variable** : une variable créée dans une fonction n'existe que dans cette fonction.
+- **Séquence / identité PostgreSQL** : des numéros uniques, pas forcément consécutifs (trous après un rollback ou une suppression).
+- **`information_schema.tables`** : le catalogue de la base, premier réflexe quand une table « n'existe pas ».
+- **Lire un traceback** : de bas en haut ; la dernière ligne donne l'erreur, les lignes de mon fichier donnent l'endroit.
+- **`float` pour calculer, `NUMERIC` pour stocker**.
+- **Broadcasting pandas** : affecter une seule valeur à une colonne la recopie sur toutes les lignes.
+
+### Limites connues et pistes d'amélioration
+- **Prix ajustés** : après un dividende ou une division d'actions, Yahoo recalcule tout l'historique passé, mais `DO NOTHING` ne met jamais à jour les lignes déjà en base. Piste : une option `--full` qui recharge tout avec `ON CONFLICT ... DO UPDATE`.
+- **Lancement le week-end** : yfinance peut renvoyer la dernière séance déjà en base ; `ON CONFLICT` la filtre (0 ligne insérée).
+
+### Prochaine étape : J3
+SQL avancé : rendements journaliers, moyennes mobiles 20/50 jours, fonctions de fenêtre (`LAG`, `AVG() OVER`), création de vues.
 
 ---
