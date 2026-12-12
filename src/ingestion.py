@@ -1,6 +1,6 @@
 from sqlalchemy import text
 from db import get_engine
-
+import yfinance as yf          
 
 def get_instruments(engine):
     """Renvoie la liste des (instrument_id, ticker) présents dans la table instruments."""
@@ -32,12 +32,40 @@ def get_last_date(engine, instrument_id):
         return derniere_date
 
 
+
+
+def download_prices(ticker, start):
+    """Télécharge les cours journaliers d'un ticker depuis start, au format de prix_journaliers."""
+    df = yf.Ticker(ticker).history(start=start, auto_adjust=True)
+
+    if df.empty:                          # 1. rien de nouveau → on renvoie tel quel
+        return df
+
+    df = df.reset_index()                 # 2. la date passe de l'index à une colonne
+
+    df = df.rename(columns={              # 3. noms yfinance → noms de ta table
+        "Date": "date_cours",
+        "Close": "cloture",
+        "Open": "ouverture",
+        "High": "plus_haut",
+        "Low": "plus_bas",
+        "Volume": "volume",
+
+    })
+
+    df["date_cours"] = df["date_cours"].dt.date              # 4. garder uniquement le jour
+
+    df = df[[  "date_cours", "ouverture", "plus_haut", "plus_bas", "cloture", "volume"]]                      # 5. garder seulement les colonnes de ta table
+
+    df = df.dropna(subset=["cloture"])          # 6. supprimer les lignes sans clôture
+
+    return df
+
+
 if __name__ == "__main__":
-    engine = get_engine()
-    instruments = get_instruments(engine)
+    df = download_prices("AIR.PA", "2026-11-01")
+    print(df.head())
+    print(df.dtypes)
+    print(f"{len(df)} lignes")
 
-    for instrument_id, ticker in instruments:
-        derniere_date = get_last_date(engine, instrument_id)          # appelle ta nouvelle fonction
-        print(f"{ticker} : dernière date en base = {derniere_date}")
 
-    print(f"Total : {len(instruments)} instruments")
