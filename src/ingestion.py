@@ -62,10 +62,32 @@ def download_prices(ticker, start):
     return df
 
 
+def insert_prices(engine, df):
+    """Insère les cours dans prix_journaliers, ignore les doublons, renvoie le nb de lignes insérées."""
+    requete = text("""
+        INSERT INTO prix_journaliers (instrument_id, date_cours, ouverture, plus_haut, plus_bas, cloture, volume)
+        VALUES (:instrument_id, :date_cours, :ouverture, :plus_haut, :plus_bas, :cloture, :volume)
+        ON CONFLICT (instrument_id, date_cours) DO NOTHING
+    """)
+
+    lignes = df.to_dict("records")         # DataFrame → liste de dictionnaires
+
+    with engine.begin() as conn:            # transaction : commit si OK, rollback sinon
+        resultat = conn.execute(requete, lignes)
+
+    return resultat.rowcount
+
+
 if __name__ == "__main__":
+    engine = get_engine()
+
+    # Retrouver l'id d'AIR.PA sans l'écrire en dur
+    ids = {ticker: instrument_id for instrument_id, ticker in get_instruments(engine)}
+
     df = download_prices("AIR.PA", "2026-11-01")
-    print(df.head())
-    print(df.dtypes)
-    print(f"{len(df)} lignes")
+    df["instrument_id"] = ids["AIR.PA"]
+
+    print(f"1er essai : {insert_prices(engine, df)} lignes insérées")
+    print(f"2e essai  : {insert_prices(engine, df)} lignes insérées")
 
 
