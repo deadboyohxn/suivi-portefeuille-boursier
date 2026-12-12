@@ -1,6 +1,12 @@
+import logging
+from datetime import timedelta
+
+import yfinance as yf
 from sqlalchemy import text
+
 from db import get_engine
-import yfinance as yf          
+
+DATE_DEBUT = "2019-01-01"   # date de départ du 1er chargement
 
 def get_instruments(engine):
     """Renvoie la liste des (instrument_id, ticker) présents dans la table instruments."""
@@ -78,16 +84,42 @@ def insert_prices(engine, df):
     return resultat.rowcount
 
 
-if __name__ == "__main__":
+def main():
+    """Charge ou met à jour les cours de tous les instruments présents en base."""
     engine = get_engine()
+    resume = {}        # ticker → nb de lignes insérées
+    echecs = []        # tickers en erreur
 
-    # Retrouver l'id d'AIR.PA sans l'écrire en dur
-    ids = {ticker: instrument_id for instrument_id, ticker in get_instruments(engine)}
+    for instrument_id, ticker in get_instruments(engine):                       # la liste des instruments
+        try:
+            derniere_date = get_last_date(engine, instrument_id)                       # ta fonction de l'étape 3
+            start = DATE_DEBUT if derniere_date is None else  derniere_date + timedelta(days=1)    # DATE_DEBUT ou le lendemain
 
-    df = download_prices("AIR.PA", "2026-11-01")
-    df["instrument_id"] = ids["AIR.PA"]
+            df = download_prices(ticker, start)                                        # ta fonction de l'étape 4
+            if df.empty:
+                logging.info(f"{ticker} : déjà à jour")
+                resume[ticker] = 0
+                continue
 
-    print(f"1er essai : {insert_prices(engine, df)} lignes insérées")
-    print(f"2e essai  : {insert_prices(engine, df)} lignes insérées")
+            df["instrument_id"] = instrument_id
+            nb = insert_prices(engine, df)                                    # ta fonction de l'étape 5
+            resume[ticker] = nb
+            logging.info(f"{ticker} : {nb} lignes insérées (depuis {start})")
+ 
+        except Exception:
+            logging.exception(f"{ticker} : échec")
+            echecs.append(ticker)
+
+    logging.info(f"Terminé : {sum(resume.values())} lignes insérées au total")
+    if echecs:
+        logging.warning(f"Tickers en échec : {echecs}")
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(message)s",
+    )
+    main()
 
 
