@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "suivi_boursier"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "60622746-1592-4e68-87fe-1b3d30f66a83"
+  }
+}

@@ -1,5 +1,6 @@
 /// Une ligne par jour et par action détenue, en euros
 table fait_portefeuille
+	lineageTag: e8a2eb5b-71ef-4e63-a5d3-9d5ca0b8f39b
 
 	/// Valeur au dernier jour connu de la période : une valeur ne s'additionne pas d'un jour à l'autre.
 	measure 'Valeur du portefeuille' =
@@ -7,6 +8,7 @@ table fait_portefeuille
 			RETURN
 			    CALCULATE ( SUM ( fait_portefeuille[valeur_eur] ), fait_portefeuille[date_cours] = derniere_date )
 		formatString: #,0 €;-#,0 €;0 €
+		lineageTag: 8467fb36-1ad8-43cc-b897-87a10198291b
 
 	/// Total des achats au dernier jour connu de la période.
 	measure 'Montant investi' =
@@ -14,27 +16,32 @@ table fait_portefeuille
 			RETURN
 			    CALCULATE ( SUM ( fait_portefeuille[investi_eur] ), fait_portefeuille[date_cours] = derniere_date )
 		formatString: #,0 €;-#,0 €;0 €
+		lineageTag: cbb4d9ac-cca2-45ab-9043-63e76919768e
 
 	/// Plus-value latente, effet de change inclus.
-	measure 'Plus-value' = [Valeur du portefeuille] - [Montant investi]
+	measure Plus-value = [Valeur du portefeuille] - [Montant investi]
 		formatString: #,0 €;-#,0 €;0 €
+		lineageTag: aa385877-accc-40a8-a5a8-bb9149746e82
 
 	/// Plus-value latente rapportée au montant investi.
 	measure 'Plus-value %' = DIVIDE ( [Plus-value], [Montant investi] )
 		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: dee6fff5-5926-4ad9-8040-4e32ecfd80b4
 
 	/// Part de la sélection dans la valeur totale du portefeuille.
-	measure 'Poids' =
+	measure Poids =
 			DIVIDE (
 			    [Valeur du portefeuille],
 			    CALCULATE ( [Valeur du portefeuille], ALL ( dim_instrument ) )
 			)
 		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: a27382db-4b93-47f6-b95f-cdb4106b1574
 
 	column instrument_id
 		dataType: int64
 		isHidden
 		formatString: 0
+		lineageTag: 34e73f58-59ac-4434-8dfc-85d742fb30e1
 		summarizeBy: none
 		sourceColumn: instrument_id
 
@@ -42,13 +49,17 @@ table fait_portefeuille
 		dataType: dateTime
 		isHidden
 		formatString: dd/mm/yyyy
+		lineageTag: 5c184f9d-c90f-4bc0-83f9-5aeab5f2c2c0
 		summarizeBy: none
 		sourceColumn: date_cours
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column quantite
 		dataType: int64
 		isHidden
 		formatString: #,0
+		lineageTag: d366385c-3ef8-4ce6-8487-259e8f901ed5
 		summarizeBy: none
 		sourceColumn: quantite
 
@@ -56,6 +67,7 @@ table fait_portefeuille
 		dataType: double
 		isHidden
 		formatString: #,0.00
+		lineageTag: 5ffe679a-e15d-4362-87a0-fedd13c476d5
 		summarizeBy: none
 		sourceColumn: investi_eur
 
@@ -63,6 +75,7 @@ table fait_portefeuille
 		dataType: double
 		isHidden
 		formatString: #,0.00
+		lineageTag: 812b499a-deb7-4616-bb70-7a733256e75d
 		summarizeBy: none
 		sourceColumn: valeur_eur
 
@@ -74,3 +87,4 @@ table fait_portefeuille
 				    Vue = Source{[Schema = "public", Item = "v_fait_portefeuille"]}[Data]
 				in
 				    Vue
+

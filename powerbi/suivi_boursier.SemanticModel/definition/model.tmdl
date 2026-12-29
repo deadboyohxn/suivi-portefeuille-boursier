@@ -2,11 +2,19 @@ model Model
 	culture: fr-FR
 	defaultPowerBIDataSourceVersion: powerBI_V3
 	sourceQueryCulture: fr-FR
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
 
-	annotation __PBI_TimeIntelligenceEnabled = 0
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["dim_instrument","dim_date","fait_cours","fait_portefeuille","fait_risque","Serveur","Base"]
+
+annotation PBI_ProTooling = ["DevMode"]
 
 ref table dim_instrument
 ref table dim_date
 ref table fait_cours
 ref table fait_portefeuille
 ref table fait_risque
+

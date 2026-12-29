@@ -1,18 +1,22 @@
 /// Une ligne par instrument, calculée sur tout l'historique : ne réagit pas aux dates
 table fait_risque
+	lineageTag: cee6d69a-8f5a-4e50-9cb5-7b3eddb5883d
 
 	/// Depuis 2019, par rapport à l'indice de référence de l'action.
 	measure 'Bêta vs indice' = SELECTEDVALUE ( fait_risque[beta] )
 		formatString: 0.00
+		lineageTag: 7023eac2-f9f8-4239-8970-d144bf972a8e
 
 	/// Depuis 2019, avec un taux sans risque de 2 %.
 	measure 'Ratio de Sharpe' = SELECTEDVALUE ( fait_risque[sharpe] )
 		formatString: 0.00
+		lineageTag: e078c03f-10ff-4a61-8119-d94128112cd5
 
 	column instrument_id
 		dataType: int64
 		isHidden
 		formatString: 0
+		lineageTag: d7d5df1f-a467-4f53-89be-4ccbc319ae9a
 		summarizeBy: none
 		sourceColumn: instrument_id
 
@@ -20,6 +24,7 @@ table fait_risque
 		dataType: double
 		isHidden
 		formatString: 0.0%
+		lineageTag: 907c3d85-fcef-48c2-9597-7ba31fe51282
 		summarizeBy: none
 		sourceColumn: rendement_annualise
 
@@ -27,6 +32,7 @@ table fait_risque
 		dataType: double
 		isHidden
 		formatString: 0.0%
+		lineageTag: db1a5b61-0859-4ff1-a93c-a2e92c9d34ea
 		summarizeBy: none
 		sourceColumn: volatilite_annualisee
 
@@ -34,6 +40,7 @@ table fait_risque
 		dataType: double
 		isHidden
 		formatString: 0.00
+		lineageTag: d81815b9-cbb3-4e1d-b74d-df2fa7febbf4
 		summarizeBy: none
 		sourceColumn: sharpe
 
@@ -41,6 +48,7 @@ table fait_risque
 		dataType: double
 		isHidden
 		formatString: 0.0%
+		lineageTag: b29d4311-9da3-43af-840f-208237b86b9a
 		summarizeBy: none
 		sourceColumn: drawdown_max
 
@@ -48,6 +56,7 @@ table fait_risque
 		dataType: double
 		isHidden
 		formatString: 0.00
+		lineageTag: 5c94f93f-0e21-4da5-8d71-d80fca3f6bf3
 		summarizeBy: none
 		sourceColumn: beta
 
@@ -59,3 +68,4 @@ table fait_risque
 				    Vue = Source{[Schema = "public", Item = "v_fait_risque"]}[Data]
 				in
 				    Vue
+

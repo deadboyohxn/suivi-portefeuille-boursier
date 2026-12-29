@@ -1,5 +1,6 @@
 /// Une ligne par instrument et par séance
 table fait_cours
+	lineageTag: 853b7b6d-5496-4788-a465-b7a252e3b1f7
 
 	/// En devise de cotation. Vide si plusieurs instruments sont sélectionnés.
 	measure 'Dernière clôture' =
@@ -10,14 +11,16 @@ table fait_cours
 			        CALCULATE ( SUM ( fait_cours[cloture] ), fait_cours[date_cours] = derniere_date )
 			    )
 		formatString: #,0.00
+		lineageTag: e826409f-2d3a-4056-8378-ffb08ad4f380
 
 	/// Rendements journaliers composés sur la période sélectionnée.
-	measure 'Performance' =
+	measure Performance =
 			IF (
 			    HASONEVALUE ( dim_instrument[instrument_id] ),
 			    PRODUCTX ( fait_cours, 1 + fait_cours[rendement] ) - 1
 			)
 		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 8fb2a07f-7995-46de-addf-4d331b1c871c
 
 	/// Écart-type des rendements x racine de 252, sur la période sélectionnée.
 	measure 'Volatilité annualisée' =
@@ -26,15 +29,18 @@ table fait_cours
 			    STDEV.S ( fait_cours[rendement] ) * SQRT ( 252 )
 			)
 		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 45a97e0d-e824-414f-8ab9-818063d90179
 
 	/// Plus forte baisse depuis un plus haut (plus haut mesuré depuis 2019).
 	measure 'Pire drawdown' = MIN ( fait_cours[drawdown] )
 		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: e54c1abe-9475-440a-bcf2-2cd0610752be
 
 	column instrument_id
 		dataType: int64
 		isHidden
 		formatString: 0
+		lineageTag: 4f75082f-e75e-4753-9c87-f84709398591
 		summarizeBy: none
 		sourceColumn: instrument_id
 
@@ -42,47 +48,57 @@ table fait_cours
 		dataType: dateTime
 		isHidden
 		formatString: dd/mm/yyyy
+		lineageTag: c2ff83b0-d18c-4b97-b136-ce5d91851f46
 		summarizeBy: none
 		sourceColumn: date_cours
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column cloture
 		dataType: double
 		formatString: #,0.00
+		lineageTag: 6ee2e77e-69b1-49eb-b4ff-25376f937c7f
 		summarizeBy: none
 		sourceColumn: cloture
 
 	column rendement
 		dataType: double
 		formatString: 0.00%
+		lineageTag: ad427431-c0c7-448f-89e5-67dcd68ef027
 		summarizeBy: none
 		sourceColumn: rendement
 
 	column base_100
 		dataType: double
 		formatString: #,0.0
+		lineageTag: 1e1a30fa-3c20-4f84-a6ae-0ed6044e1405
 		summarizeBy: none
 		sourceColumn: base_100
 
 	column mm20
 		dataType: double
 		formatString: #,0.00
+		lineageTag: c937cb03-9195-4870-bbe0-51e2cb6f0f51
 		summarizeBy: none
 		sourceColumn: mm20
 
 	column mm50
 		dataType: double
 		formatString: #,0.00
+		lineageTag: 485238e1-b606-4de5-82f5-b360d041027a
 		summarizeBy: none
 		sourceColumn: mm50
 
 	column tendance
 		dataType: string
+		lineageTag: 6e528046-9516-4c2d-8c92-b865dc787b93
 		summarizeBy: none
 		sourceColumn: tendance
 
 	column drawdown
 		dataType: double
 		formatString: 0.0%
+		lineageTag: 4e11f868-9208-4b61-8c5b-c0acd4c2da14
 		summarizeBy: none
 		sourceColumn: drawdown
 
@@ -94,3 +110,4 @@ table fait_cours
 				    Vue = Source{[Schema = "public", Item = "v_fait_cours"]}[Data]
 				in
 				    Vue
+

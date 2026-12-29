@@ -17,3 +17,4 @@ relationship portefeuille_date
 relationship risque_instrument
 	fromColumn: fait_risque.instrument_id
 	toColumn: dim_instrument.instrument_id
+

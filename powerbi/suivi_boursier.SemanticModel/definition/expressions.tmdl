@@ -1,3 +1,10 @@
 expression Serveur = "localhost" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: db350173-c57f-4004-a5e4-009264505268
+
+	annotation PBI_ResultType = Text
 
 expression Base = "tracker_db" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: 2264443c-73b9-451d-b877-a93fbb46a61f
+
+	annotation PBI_ResultType = Text
+
