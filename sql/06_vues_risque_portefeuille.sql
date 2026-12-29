@@ -2,10 +2,12 @@
 -- Réexécutable. S'appuie sur v_rendements_journaliers (sql/03).
 -- Ni ROUND ni ORDER BY ici : on arrondit et on trie à la lecture.
 
-DROP VIEW IF EXISTS v_portefeuille_journalier;
-DROP VIEW IF EXISTS v_positions;
-DROP VIEW IF EXISTS v_risque;
-DROP VIEW IF EXISTS v_drawdowns;
+-- CASCADE : supprime aussi les vues qui en dépendent ; creer_vues.py recrée tout ensuite
+DROP VIEW IF EXISTS v_portefeuille_journalier CASCADE;
+DROP VIEW IF EXISTS v_portefeuille_par_action CASCADE;
+DROP VIEW IF EXISTS v_positions CASCADE;
+DROP VIEW IF EXISTS v_risque CASCADE;
+DROP VIEW IF EXISTS v_drawdowns CASCADE;
 
 
 -- 1. Drawdown : écart entre la clôture et le plus haut atteint jusque-là (-0.30 = -30 %)
@@ -78,8 +80,8 @@ LEFT JOIN betas AS b    ON b.instrument_id = i.instrument_id
 CROSS JOIN parametres AS par;
 
 
--- 3. Portefeuille jour par jour, en euros
-CREATE VIEW v_portefeuille_journalier AS
+-- 3a. Portefeuille en euros : une ligne par jour et par action détenue
+CREATE VIEW v_portefeuille_par_action AS
 WITH calendrier AS (
     -- tous les jours où au moins une des deux bourses est ouverte
     SELECT DISTINCT date_cours
@@ -88,6 +90,8 @@ WITH calendrier AS (
 ),
 lignes AS (
     SELECT c.date_cours,
+           t.instrument_id,
+           t.quantite,
            t.quantite * t.prix_achat / CASE i.devise WHEN 'EUR' THEN 1 ELSE fx_achat.eur_usd END AS investi_eur,
            t.quantite * p.cloture    / CASE i.devise WHEN 'EUR' THEN 1 ELSE fx_jour.eur_usd  END AS valeur_eur
     FROM calendrier AS c
@@ -105,11 +109,22 @@ lignes AS (
                         ORDER BY date_cours DESC LIMIT 1) AS fx_achat
 )
 SELECT date_cours,
+       instrument_id,
+       SUM(quantite)    AS quantite,
+       SUM(investi_eur) AS investi_eur,
+       SUM(valeur_eur)  AS valeur_eur
+FROM lignes
+GROUP BY date_cours, instrument_id;
+
+
+-- 3b. Total du portefeuille : une ligne par jour
+CREATE VIEW v_portefeuille_journalier AS
+SELECT date_cours,
        SUM(investi_eur)                       AS investi_eur,
        SUM(valeur_eur)                        AS valeur_eur,
        SUM(valeur_eur) - SUM(investi_eur)     AS plus_value_eur,
        SUM(valeur_eur) / SUM(investi_eur) - 1 AS plus_value_pct
-FROM lignes
+FROM v_portefeuille_par_action
 GROUP BY date_cours;
 
 

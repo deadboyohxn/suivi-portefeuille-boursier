@@ -2,8 +2,8 @@
 -- Réexécutable. Une vue ne stocke rien : elle est à jour dès que l'ingestion a tourné.
 -- Ni ROUND ni ORDER BY ici : on arrondit et on trie à la lecture (requête ou Power BI).
 
-DROP VIEW IF EXISTS v_moyennes_mobiles;
 -- CASCADE : supprime aussi les vues qui en dépendent ; creer_vues.py recrée tout ensuite
+DROP VIEW IF EXISTS v_moyennes_mobiles CASCADE;
 DROP VIEW IF EXISTS v_rendements_journaliers CASCADE;
 
 
