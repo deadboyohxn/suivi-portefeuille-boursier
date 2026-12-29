@@ -356,3 +356,68 @@ Portefeuille simulé au 28 décembre 2026 : **14 572 € investis, valeur 24 190
 Power BI : connexion à PostgreSQL, modèle en étoile, premières mesures DAX.
 
 ---
+
+## J5 — Power BI : modèle en étoile et mesures DAX (29 décembre 2026) ✅
+
+### Objectif
+Connecter Power BI à PostgreSQL, construire un modèle en étoile et écrire les premières mesures DAX, avec des résultats vérifiés.
+
+### Ce qui a été fait
+- `sql/07_vues_powerbi.sql` : les 5 vues lues par Power BI (2 dimensions, 3 faits).
+- `sql/06` : nouvelle vue `v_portefeuille_par_action` (une ligne par jour et par action) ; `v_portefeuille_journalier` en est maintenant la somme.
+- `src/controle_modele.py` : 9 contrôles de l'étoile (clés uniques, aucun fait orphelin, calendrier sans trou, totaux).
+- `powerbi/suivi_boursier.pbip` : projet Power BI avec 5 tables, 5 relations, 11 mesures et une page « Contrôle J5 ».
+
+```
+        dim_instrument ──> fait_cours, fait_portefeuille, fait_risque
+        dim_date       ──> fait_cours, fait_portefeuille
+```
+
+| Table | Une ligne = | Lignes |
+|---|---|---|
+| `dim_instrument` | un instrument | 10 |
+| `dim_date` | un jour du calendrier (2019 à 2026) | 2 922 |
+| `fait_cours` | un instrument, une séance | 20 274 |
+| `fait_portefeuille` | une action détenue, un jour | 6 053 |
+| `fait_risque` | un instrument | 10 |
+
+### Résultats
+- **Contrôle de l'étoile : 9/9.** J3 (10/10) et J4 (12/12) toujours valides après la modification de `sql/06`.
+- **Mesures DAX comparées à la base : 22/22 identiques**, par action, par année et par secteur.
+- Total affiché : 14 572 € investis, 24 190 € de valeur, +66,0 %.
+
+### Choix techniques et justifications
+
+| Choix | Pourquoi |
+|---|---|
+| Modèle en étoile | Un filtre sur une dimension s'applique à toutes les tables de faits liées ; les mesures restent courtes. |
+| Relations à sens unique, de la dimension vers le fait | Pas d'ambiguïté : les faits ne se filtrent pas entre eux. |
+| `dim_date` créée en SQL, par années entières | Un calendrier commun aux deux bourses, sans trou, marqué comme table de dates. Remplace les dates automatiques de Power BI. |
+| Mode import | Données copiées dans Power BI : rapide, suffisant pour des cours journaliers. Il faut cliquer sur « Actualiser » après l'ingestion. |
+| Valeur du portefeuille = dernier jour de la période | Mesure **semi-additive** : elle s'additionne entre actions, pas entre jours. |
+| Volatilité et performance en DAX, bêta et Sharpe en SQL | Les premières réagissent aux dates choisies ; les seconds sont calculés une fois, sur tout l'historique. |
+| Mesures vides si plusieurs instruments (`HASONEVALUE`) | Une performance ou une volatilité « de plusieurs titres » calculée ainsi serait fausse : mieux vaut ne rien afficher. |
+| Format projet `.pbip` | Fichiers texte : les changements sont lisibles dans Git, contrairement à un `.pbix`. Le cache (`.pbi/`), qui contient les données, est exclu. |
+| Conversion en `double precision` dans `sql/07` | Les divisions en `NUMERIC` produisent beaucoup de décimales, que Power BI gère mal. |
+
+### Problèmes rencontrés et solutions
+
+| Problème | Cause | Solution / leçon |
+|---|---|---|
+| `relation "v_portefeuille_journalier" already exists` | Le `DROP` de cette vue avait été retiré par erreur en modifiant `sql/06`. | `DROP` remis. La transaction unique de `creer_vues.py` a tout annulé : aucune vue perdue. |
+| Page du rapport invisible, sans message d'erreur | Fichiers conformes aux schémas, mais sans thème de base. | Thème de base ajouté et version du format passée à 2.0.0. Leçon : un fichier valide n'est pas forcément un fichier qui s'affiche. |
+
+### Notions clés retenues
+- **Fait et dimension** : un fait contient les chiffres, une dimension sert à filtrer et à regrouper.
+- **Granularité** : toujours savoir ce que représente une ligne.
+- **Contexte de filtre** : une même mesure donne un résultat différent selon la ligne, l'année ou le secteur affiché ; `CALCULATE` modifie ce contexte.
+- **Colonne ou mesure** : une colonne est stockée ligne par ligne, une mesure est calculée à l'affichage.
+
+### Limites connues et pistes d'amélioration
+- Le drawdown filtré sur une année reste mesuré depuis le plus haut **historique**, pas depuis le plus haut de l'année.
+- La plus-value en % ne tient pas compte du calendrier des achats : ce n'est pas un rendement annualisé.
+
+### Prochaine étape : J6
+Trois pages : vue d'ensemble, détail par action, risque vs marché.
+
+---
