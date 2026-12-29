@@ -1,7 +1,9 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.0.0/schema.json",
   "pageOrder": [
-    "controle_j5"
+    "vue_ensemble",
+    "detail_action",
+    "risque_marche"
   ],
-  "activePageName": "controle_j5"
+  "activePageName": "vue_ensemble"
 }

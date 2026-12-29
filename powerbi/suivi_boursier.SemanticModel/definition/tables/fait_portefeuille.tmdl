@@ -37,6 +37,10 @@ table fait_portefeuille
 		formatString: 0.0%;-0.0%;0.0%
 		lineageTag: a27382db-4b93-47f6-b95f-cdb4106b1574
 
+	/// Couleur des barres : bleu si gain, rouge si perte.
+	measure 'Couleur plus-value' = IF ( [Plus-value] < 0, "#DC3C3D", "#257DE0" )
+		isHidden
+
 	column instrument_id
 		dataType: int64
 		isHidden

@@ -1,0 +1,304 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "risque_marche_tableau",
+  "position": {
+    "x": 20,
+    "y": 396,
+    "z": 400,
+    "height": 316,
+    "width": 780,
+    "tabOrder": 400
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_instrument"
+                    }
+                  },
+                  "Property": "nom"
+                }
+              },
+              "queryRef": "dim_instrument.nom",
+              "nativeQueryRef": "Nom",
+              "displayName": "Nom"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fait_cours"
+                    }
+                  },
+                  "Property": "Rendement annualisé"
+                }
+              },
+              "queryRef": "fait_cours.Rendement annualisé",
+              "nativeQueryRef": "Rendement annualisé"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fait_cours"
+                    }
+                  },
+                  "Property": "Volatilité annualisée"
+                }
+              },
+              "queryRef": "fait_cours.Volatilité annualisée",
+              "nativeQueryRef": "Volatilité",
+              "displayName": "Volatilité"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fait_risque"
+                    }
+                  },
+                  "Property": "Ratio de Sharpe"
+                }
+              },
+              "queryRef": "fait_risque.Ratio de Sharpe",
+              "nativeQueryRef": "Ratio de Sharpe"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fait_cours"
+                    }
+                  },
+                  "Property": "Pire drawdown"
+                }
+              },
+              "queryRef": "fait_cours.Pire drawdown",
+              "nativeQueryRef": "Pire drawdown"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fait_risque"
+                    }
+                  },
+                  "Property": "Bêta vs indice"
+                }
+              },
+              "queryRef": "fait_risque.Bêta vs indice",
+              "nativeQueryRef": "Bêta vs indice"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Measure": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "fait_risque"
+                  }
+                },
+                "Property": "Ratio de Sharpe"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": false
+      }
+    },
+    "objects": {
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "150.0D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "dim_instrument.nom"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "118.0D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fait_cours.Rendement annualisé"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "118.0D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fait_cours.Volatilité annualisée"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "118.0D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fait_risque.Ratio de Sharpe"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "118.0D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fait_cours.Pire drawdown"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "118.0D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fait_risque.Bêta vs indice"
+          }
+        }
+      ],
+      "columnHeaders": [
+        {
+          "properties": {
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10.0D"
+                }
+              }
+            },
+            "autoSizeColumnWidth": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "values": [
+        {
+          "properties": {
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10.0D"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "total": [
+        {
+          "properties": {
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10.0D"
+                }
+              }
+            },
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Indicateurs de risque'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Indicateurs de risque'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

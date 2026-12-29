@@ -36,6 +36,56 @@ table fait_cours
 		formatString: 0.0%;-0.0%;0.0%
 		lineageTag: e54c1abe-9475-440a-bcf2-2cd0610752be
 
+	/// Moyenne des 20 dernières séances, au dernier jour de la période.
+	measure 'Moyenne mobile 20' =
+			VAR derniere_date = MAX ( fait_cours[date_cours] )
+			RETURN
+			    IF (
+			        HASONEVALUE ( dim_instrument[instrument_id] ),
+			        CALCULATE ( SUM ( fait_cours[mm20] ), fait_cours[date_cours] = derniere_date )
+			    )
+		formatString: #,0.00
+
+	/// Moyenne des 50 dernières séances, au dernier jour de la période.
+	measure 'Moyenne mobile 50' =
+			VAR derniere_date = MAX ( fait_cours[date_cours] )
+			RETURN
+			    IF (
+			        HASONEVALUE ( dim_instrument[instrument_id] ),
+			        CALCULATE ( SUM ( fait_cours[mm50] ), fait_cours[date_cours] = derniere_date )
+			    )
+		formatString: #,0.00
+
+	/// Haussière si la moyenne 20 séances est au-dessus de la moyenne 50 séances.
+	measure 'Tendance actuelle' =
+			VAR derniere_date = MAX ( fait_cours[date_cours] )
+			RETURN
+			    CALCULATE ( SELECTEDVALUE ( fait_cours[tendance] ), fait_cours[date_cours] = derniere_date )
+
+	/// 100 = dernière clôture avant la période choisie (ou la toute première clôture).
+	measure 'Base 100' =
+			VAR debut = CALCULATE ( MIN ( fait_cours[date_cours] ), ALLSELECTED ( dim_date ) )
+			VAR veille = CALCULATE ( MAX ( fait_cours[date_cours] ), REMOVEFILTERS ( dim_date ), fait_cours[date_cours] < debut )
+			VAR date_base = COALESCE ( veille, debut )
+			VAR cours_base = CALCULATE ( SUM ( fait_cours[cloture] ), REMOVEFILTERS ( dim_date ), fait_cours[date_cours] = date_base )
+			RETURN
+			    IF ( HASONEVALUE ( dim_instrument[instrument_id] ), 100 * DIVIDE ( [Dernière clôture], cours_base ) )
+		formatString: #,0.0
+
+	/// Même calcul que Base 100, pour l'indice de référence de l'action choisie.
+	measure 'Indice de référence (base 100)' =
+			VAR indice = SELECTEDVALUE ( dim_instrument[indice_de_ref] )
+			RETURN
+			    CALCULATE ( [Base 100], ALL ( dim_instrument ), dim_instrument[nom] = indice )
+		formatString: #,0.0
+
+	/// Moyenne des rendements journaliers x 252, sur la période sélectionnée.
+	measure 'Rendement annualisé' = IF ( HASONEVALUE ( dim_instrument[instrument_id] ), AVERAGE ( fait_cours[rendement] ) * 252 )
+		formatString: 0.0%;-0.0%;0.0%
+
+	/// Date de la dernière séance en base.
+	measure 'Données au' = "Données au " & FORMAT ( CALCULATE ( MAX ( fait_cours[date_cours] ), ALL ( fait_cours ) ), "dd/MM/yyyy" )
+
 	column instrument_id
 		dataType: int64
 		isHidden
