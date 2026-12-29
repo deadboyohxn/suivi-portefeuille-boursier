@@ -1,5 +1,5 @@
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 
 import yfinance as yf
 from sqlalchemy import text
@@ -84,8 +84,31 @@ def insert_prices(engine, df):
     return resultat.rowcount
 
 
+def update_taux_change(engine):
+    """Ajoute les taux EUR/USD manquants dans taux_change, renvoie le nb de lignes insérées."""
+    with engine.connect() as conn:
+        derniere_date = conn.execute(text("SELECT MAX(date_cours) FROM taux_change")).scalar()
+    start = DATE_DEBUT if derniere_date is None else derniere_date + timedelta(days=1)
+
+    df = download_prices("EURUSD=X", start)
+    if not df.empty:
+        # le marché des changes tourne presque 24 h/24 : le taux du jour n'est pas définitif
+        df = df[df["date_cours"] < date.today()]
+    if df.empty:
+        return 0
+
+    requete = text("""
+        INSERT INTO taux_change (date_cours, eur_usd)
+        VALUES (:date_cours, :cloture)
+        ON CONFLICT (date_cours) DO NOTHING
+    """)
+    with engine.begin() as conn:
+        resultat = conn.execute(requete, df[["date_cours", "cloture"]].to_dict("records"))
+    return resultat.rowcount
+
+
 def main():
-    """Charge ou met à jour les cours de tous les instruments présents en base."""
+    """Charge ou met à jour les cours de tous les instruments, puis le taux EUR/USD."""
     engine = get_engine()
     resume = {}        # ticker → nb de lignes insérées
     echecs = []        # tickers en erreur
@@ -109,6 +132,13 @@ def main():
         except Exception:
             logging.exception(f"{ticker} : échec")
             echecs.append(ticker)
+
+    try:
+        resume["EUR/USD"] = update_taux_change(engine)
+        logging.info(f"EUR/USD : {resume['EUR/USD']} lignes insérées")
+    except Exception:
+        logging.exception("EUR/USD : échec")
+        echecs.append("EUR/USD")
 
     logging.info(f"Terminé : {sum(resume.values())} lignes insérées au total")
     if echecs:
