@@ -237,3 +237,122 @@ instruments ──> pour chaque ticker :
 SQL avancé : rendements journaliers, moyennes mobiles 20/50 jours, fonctions de fenêtre (`LAG`, `AVG() OVER`), création de vues.
 
 ---
+
+## J3 — Indicateurs en SQL (validé le 29 décembre 2026) ✅
+
+### Objectif
+Calculer en SQL les rendements journaliers, la base 100, les moyennes mobiles 20/50 séances et la tendance, puis **prouver** que les résultats sont justes.
+
+### Ce qui a été fait
+- `sql/03_vues_indicateurs.sql` : deux vues, `v_rendements_journaliers` et `v_moyennes_mobiles`.
+- `src/creer_vues.py` : exécute tous les fichiers `sql/*_vues_*.sql` en une seule transaction.
+- `src/controle_indicateurs.py` : 10 contrôles (comptages attendus + recalcul indépendant avec pandas).
+
+### Résultats
+- **Ingestion** : 100 nouvelles lignes (10 séances × 10 instruments, du 14 au 28 décembre) → **20 274 lignes**.
+- **Contrôle : 10/10.** 10 rendements `NULL` (la 1re séance de chaque instrument), 20 084 valeurs de `mm20`, 19 784 de `mm50`, valeurs identiques à pandas.
+- **Base comparée à un téléchargement complet de Yahoo** : aucune séance manquante, aucun écart de prix supérieur à 0,01 %.
+
+Situation au 28 décembre 2026 (base 100 au 2 janvier 2019) :
+
+| Ticker | Clôture | Base 100 | MM20 | MM50 | Tendance |
+|---|---|---|---|---|---|
+| NVDA | 141,85 | 4 216,8 | 137,12 | 165,52 | baissière |
+| AAPL | 343,76 | 918,9 | 342,68 | 345,62 | baissière |
+| BNP.PA | 96,46 | 398,6 | 93,09 | 91,29 | haussière |
+| JPM | 311,42 | 388,9 | 309,12 | 323,99 | baissière |
+| ^GSPC | 7 418,97 | 295,6 | 7 247,46 | 7 399,19 | baissière |
+| AIR.PA | 209,40 | 275,0 | 201,41 | 199,07 | haussière |
+| KO | 94,86 | 257,0 | 94,40 | 94,78 | baissière |
+| SAN.PA | 100,68 | 185,6 | 98,93 | 89,56 | haussière |
+| ^FCHI | 8 401,16 | 179,2 | 8 258,67 | 8 143,53 | haussière |
+| MC.PA | 375,50 | 171,4 | 382,09 | 386,63 | baissière |
+
+### Choix techniques et justifications
+
+| Choix | Pourquoi |
+|---|---|
+| Des vues, pas des tables | Une vue ne stocke rien : elle est à jour dès que l'ingestion a tourné. |
+| `LAG` partitionné par instrument | Rendement par rapport à la séance précédente **du même instrument**, sans auto-jointure ni calcul de dates (week-ends, jours fériés). |
+| `ROWS BETWEEN 19 PRECEDING AND CURRENT ROW` | Sans cette précision, `AVG() OVER (ORDER BY ...)` donne une moyenne cumulée depuis 2019. |
+| `NULL` tant que la fenêtre n'est pas complète | Une « moyenne 50 séances » calculée sur 3 séances serait trompeuse. |
+| Base 100 | Compare des titres dont les prix n'ont rien à voir (indice à 7 419, action à 95). |
+| Contrôle par pandas | Deux calculs indépendants qui donnent le même résultat : une erreur dans l'un se verrait. |
+
+### Problèmes rencontrés et solutions
+
+| Problème | Cause | Solution / leçon |
+|---|---|---|
+| Le 2e lancement de l'ingestion insère 9 lignes au lieu de 0 | Quelques heures après la clôture, Yahoo renvoie parfois la dernière séance sans prix (`NaN`) ; `dropna` l'écarte. | Relancer suffit : l'incrémental reprend la séance manquante. Les 10 clôtures du 28/12 ont été vérifiées avec la cotation officielle. |
+| NVIDIA à +31,48 % le 23 novembre 2026 | Ressemblait à une erreur de données. | Vérifié : volume de 782,6 millions de titres et presse concordante (retour de Jensen Huang comme PDG). Valeur conservée : on vérifie une valeur extrême, on ne la supprime pas d'office. |
+
+### Notions clés retenues
+- **Fonctions de fenêtre** : `LAG`, `FIRST_VALUE`, `AVG() OVER`, clause `WINDOW` ; elles gardent toutes les lignes, contrairement à `GROUP BY`.
+- **`ROWS` et `RANGE`** : `ROWS` compte des lignes, `RANGE` (par défaut) raisonne sur les valeurs.
+
+---
+
+## J4 — Risque et portefeuille (29 décembre 2026) ✅
+
+### Objectif
+Mesurer le risque de chaque titre (volatilité, drawdown, Sharpe, bêta) et suivre la valeur d'un portefeuille simulé, en euros.
+
+### Ce qui a été fait
+- `sql/04_taux_change.sql` : table `taux_change` (EUR/USD), alimentée par `update_taux_change()` dans `src/ingestion.py` (2 078 taux depuis 2019).
+- `sql/05_seed_transactions.sql` : 10 achats **simulés** entre mars 2023 et novembre 2025, au prix de clôture en base.
+- `sql/06_vues_risque_portefeuille.sql` : `v_drawdowns`, `v_risque`, `v_portefeuille_journalier`, `v_positions`.
+- `src/controle_risque.py` : recalcul indépendant avec pandas. **Contrôle : 12/12.**
+
+### Résultats
+
+Risque, du 2 janvier 2019 au 28 décembre 2026 :
+
+| Ticker | Rendement annualisé | Volatilité | Sharpe | Drawdown max | Date du creux | Bêta |
+|---|---|---|---|---|---|---|
+| NVDA | 60,4 % | 52,1 % | 1,12 | −66,3 % | 14/10/2022 | 1,87 |
+| AIR.PA | 19,3 % | 37,0 % | 0,47 | −64,7 % | 18/03/2020 | 1,45 |
+| BNP.PA | 22,3 % | 32,5 % | 0,63 | −54,5 % | 21/04/2020 | 1,34 |
+| AAPL | 32,5 % | 30,4 % | 1,00 | −33,4 % | 08/04/2025 | 1,16 |
+| MC.PA | 10,9 % | 29,4 % | 0,30 | −56,7 % | 16/12/2026 | 1,23 |
+| JPM | 21,3 % | 29,1 % | 0,66 | −43,6 % | 23/03/2020 | 1,04 |
+| SAN.PA | 10,3 % | 23,1 % | 0,36 | −29,6 % | 05/10/2026 | 0,49 |
+| KO | 13,8 % | 19,8 % | 0,60 | −37,0 % | 23/03/2020 | 0,48 |
+| ^GSPC | 15,5 % | 19,5 % | 0,69 | −33,9 % | 23/03/2020 | — |
+| ^FCHI | 8,9 % | 18,5 % | 0,37 | −38,6 % | 18/03/2020 | — |
+
+Les hypothèses du J1 sont confirmées : NVIDIA dynamique (bêta 1,87), Coca-Cola et Sanofi défensifs (bêta < 0,5).
+
+Portefeuille simulé au 28 décembre 2026 : **14 572 € investis, valeur 24 190 €, plus-value latente 9 618 € (+66,0 %)**.
+- Plus forte ligne : NVIDIA, 27,4 % du portefeuille.
+- Seule ligne perdante : LVMH, −51,8 %.
+- Ces achats ont été choisis après coup : ils servent à tester le calcul, **pas à prouver une stratégie**.
+
+### Choix techniques et justifications
+
+| Choix | Pourquoi |
+|---|---|
+| Volatilité × √252 | La variance s'additionne dans le temps (rendements supposés indépendants), donc l'écart-type croît avec la racine du temps. 252 séances par an est la convention. |
+| Bêta avec `REGR_SLOPE` | Le bêta est la pente de la régression des rendements de l'action sur ceux de l'indice, soit covariance / variance. |
+| Dates communes **avant** le calcul des rendements | Sinon, après un jour férié d'un seul côté, on comparerait un rendement d'un jour à un rendement de deux jours. |
+| Taux sans risque de 2 % pour les deux devises | Hypothèse simple, écrite à un seul endroit de `v_risque`. À citer avec tout ratio de Sharpe. |
+| Rendement annualisé = moyenne × 252 | Convention du ratio de Sharpe. Ce n'est pas la performance composée, qui se lit sur la base 100. |
+| Table `taux_change` séparée | Un taux n'est ni une action ni un indice : il aurait pollué les listes de titres et les vues du J3. |
+| Investi converti au taux du **jour d'achat**, valeur au taux **du jour** | La plus-value en euros inclut ainsi l'effet de change, comme pour un vrai investisseur en euros. |
+| `LATERAL` + `ORDER BY ... LIMIT 1` | Dernier cours connu quand une seule des deux bourses est ouverte. |
+| Taux du jour exclu à l'ingestion | Le marché des changes tourne presque 24 h/24 : `DO NOTHING` figerait un taux provisoire. |
+
+### Notions clés retenues
+- **Bêta et volatilité** : la volatilité mesure le risque total, le bêta seulement la sensibilité au marché.
+- **Drawdown** : baisse depuis le plus haut atteint **jusque-là** (`MAX() OVER (ORDER BY date)`), pas depuis le maximum de toute la période.
+- **Effet de change** : NVIDIA gagne 93,1 % en dollars et 101,5 % en euros.
+
+### Limites connues et pistes d'amélioration
+- **Ingestion en pleine séance** : le cours provisoire du jour serait figé par `DO NOTHING`. Lancer l'ingestion bourses fermées.
+- **Prix d'achat ajustés** : la plus-value inclut les dividendes déjà intégrés aux prix. Si l'historique est rechargé (`--full`), il faudra aussi recalculer `prix_achat`.
+- Pas de frais, d'impôts ni de ventes.
+- Les bêtas américains et français se lisent chacun par rapport à leur propre indice.
+
+### Prochaine étape : J5
+Power BI : connexion à PostgreSQL, modèle en étoile, premières mesures DAX.
+
+---
