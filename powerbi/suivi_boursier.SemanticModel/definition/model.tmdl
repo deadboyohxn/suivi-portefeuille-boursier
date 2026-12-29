@@ -1,0 +1,12 @@
+model Model
+	culture: fr-FR
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: fr-FR
+
+	annotation __PBI_TimeIntelligenceEnabled = 0
+
+ref table dim_instrument
+ref table dim_date
+ref table fait_cours
+ref table fait_portefeuille
+ref table fait_risque

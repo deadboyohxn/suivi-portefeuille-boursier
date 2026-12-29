@@ -1,0 +1,3 @@
+expression Serveur = "localhost" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+
+expression Base = "tracker_db" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]

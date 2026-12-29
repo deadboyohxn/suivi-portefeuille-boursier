@@ -1,0 +1,76 @@
+/// Une ligne par jour et par action détenue, en euros
+table fait_portefeuille
+
+	/// Valeur au dernier jour connu de la période : une valeur ne s'additionne pas d'un jour à l'autre.
+	measure 'Valeur du portefeuille' =
+			VAR derniere_date = CALCULATE ( MAX ( fait_portefeuille[date_cours] ), ALL ( dim_instrument ) )
+			RETURN
+			    CALCULATE ( SUM ( fait_portefeuille[valeur_eur] ), fait_portefeuille[date_cours] = derniere_date )
+		formatString: #,0 €;-#,0 €;0 €
+
+	/// Total des achats au dernier jour connu de la période.
+	measure 'Montant investi' =
+			VAR derniere_date = CALCULATE ( MAX ( fait_portefeuille[date_cours] ), ALL ( dim_instrument ) )
+			RETURN
+			    CALCULATE ( SUM ( fait_portefeuille[investi_eur] ), fait_portefeuille[date_cours] = derniere_date )
+		formatString: #,0 €;-#,0 €;0 €
+
+	/// Plus-value latente, effet de change inclus.
+	measure 'Plus-value' = [Valeur du portefeuille] - [Montant investi]
+		formatString: #,0 €;-#,0 €;0 €
+
+	/// Plus-value latente rapportée au montant investi.
+	measure 'Plus-value %' = DIVIDE ( [Plus-value], [Montant investi] )
+		formatString: 0.0%;-0.0%;0.0%
+
+	/// Part de la sélection dans la valeur totale du portefeuille.
+	measure 'Poids' =
+			DIVIDE (
+			    [Valeur du portefeuille],
+			    CALCULATE ( [Valeur du portefeuille], ALL ( dim_instrument ) )
+			)
+		formatString: 0.0%;-0.0%;0.0%
+
+	column instrument_id
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: instrument_id
+
+	column date_cours
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		summarizeBy: none
+		sourceColumn: date_cours
+
+	column quantite
+		dataType: int64
+		isHidden
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: quantite
+
+	column investi_eur
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: investi_eur
+
+	column valeur_eur
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: valeur_eur
+
+	partition fait_portefeuille = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(Serveur, Base),
+				    Vue = Source{[Schema = "public", Item = "v_fait_portefeuille"]}[Data]
+				in
+				    Vue

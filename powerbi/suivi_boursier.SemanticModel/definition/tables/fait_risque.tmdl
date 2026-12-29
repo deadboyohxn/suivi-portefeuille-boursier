@@ -1,0 +1,61 @@
+/// Une ligne par instrument, calculée sur tout l'historique : ne réagit pas aux dates
+table fait_risque
+
+	/// Depuis 2019, par rapport à l'indice de référence de l'action.
+	measure 'Bêta vs indice' = SELECTEDVALUE ( fait_risque[beta] )
+		formatString: 0.00
+
+	/// Depuis 2019, avec un taux sans risque de 2 %.
+	measure 'Ratio de Sharpe' = SELECTEDVALUE ( fait_risque[sharpe] )
+		formatString: 0.00
+
+	column instrument_id
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: instrument_id
+
+	column rendement_annualise
+		dataType: double
+		isHidden
+		formatString: 0.0%
+		summarizeBy: none
+		sourceColumn: rendement_annualise
+
+	column volatilite_annualisee
+		dataType: double
+		isHidden
+		formatString: 0.0%
+		summarizeBy: none
+		sourceColumn: volatilite_annualisee
+
+	column sharpe
+		dataType: double
+		isHidden
+		formatString: 0.00
+		summarizeBy: none
+		sourceColumn: sharpe
+
+	column drawdown_max
+		dataType: double
+		isHidden
+		formatString: 0.0%
+		summarizeBy: none
+		sourceColumn: drawdown_max
+
+	column beta
+		dataType: double
+		isHidden
+		formatString: 0.00
+		summarizeBy: none
+		sourceColumn: beta
+
+	partition fait_risque = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(Serveur, Base),
+				    Vue = Source{[Schema = "public", Item = "v_fait_risque"]}[Data]
+				in
+				    Vue

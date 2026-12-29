@@ -1,0 +1,54 @@
+/// Une ligne par instrument (8 actions, 2 indices)
+table dim_instrument
+
+	column instrument_id
+		dataType: int64
+		isHidden
+		isKey
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: instrument_id
+
+	column ticker
+		dataType: string
+		summarizeBy: none
+		sourceColumn: ticker
+
+	column nom
+		dataType: string
+		summarizeBy: none
+		sourceColumn: nom
+
+	column type_instrument
+		dataType: string
+		summarizeBy: none
+		sourceColumn: type_instrument
+
+	column secteur
+		dataType: string
+		summarizeBy: none
+		sourceColumn: secteur
+
+	column place
+		dataType: string
+		summarizeBy: none
+		sourceColumn: place
+
+	column devise
+		dataType: string
+		summarizeBy: none
+		sourceColumn: devise
+
+	column indice_de_ref
+		dataType: string
+		summarizeBy: none
+		sourceColumn: indice_de_ref
+
+	partition dim_instrument = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(Serveur, Base),
+				    Vue = Source{[Schema = "public", Item = "v_dim_instrument"]}[Data]
+				in
+				    Vue

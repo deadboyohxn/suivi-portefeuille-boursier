@@ -1,0 +1,96 @@
+/// Une ligne par instrument et par séance
+table fait_cours
+
+	/// En devise de cotation. Vide si plusieurs instruments sont sélectionnés.
+	measure 'Dernière clôture' =
+			VAR derniere_date = MAX ( fait_cours[date_cours] )
+			RETURN
+			    IF (
+			        HASONEVALUE ( dim_instrument[instrument_id] ),
+			        CALCULATE ( SUM ( fait_cours[cloture] ), fait_cours[date_cours] = derniere_date )
+			    )
+		formatString: #,0.00
+
+	/// Rendements journaliers composés sur la période sélectionnée.
+	measure 'Performance' =
+			IF (
+			    HASONEVALUE ( dim_instrument[instrument_id] ),
+			    PRODUCTX ( fait_cours, 1 + fait_cours[rendement] ) - 1
+			)
+		formatString: 0.0%;-0.0%;0.0%
+
+	/// Écart-type des rendements x racine de 252, sur la période sélectionnée.
+	measure 'Volatilité annualisée' =
+			IF (
+			    HASONEVALUE ( dim_instrument[instrument_id] ),
+			    STDEV.S ( fait_cours[rendement] ) * SQRT ( 252 )
+			)
+		formatString: 0.0%;-0.0%;0.0%
+
+	/// Plus forte baisse depuis un plus haut (plus haut mesuré depuis 2019).
+	measure 'Pire drawdown' = MIN ( fait_cours[drawdown] )
+		formatString: 0.0%;-0.0%;0.0%
+
+	column instrument_id
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: instrument_id
+
+	column date_cours
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		summarizeBy: none
+		sourceColumn: date_cours
+
+	column cloture
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: cloture
+
+	column rendement
+		dataType: double
+		formatString: 0.00%
+		summarizeBy: none
+		sourceColumn: rendement
+
+	column base_100
+		dataType: double
+		formatString: #,0.0
+		summarizeBy: none
+		sourceColumn: base_100
+
+	column mm20
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: mm20
+
+	column mm50
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: mm50
+
+	column tendance
+		dataType: string
+		summarizeBy: none
+		sourceColumn: tendance
+
+	column drawdown
+		dataType: double
+		formatString: 0.0%
+		summarizeBy: none
+		sourceColumn: drawdown
+
+	partition fait_cours = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(Serveur, Base),
+				    Vue = Source{[Schema = "public", Item = "v_fait_cours"]}[Data]
+				in
+				    Vue

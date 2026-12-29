@@ -1,0 +1,19 @@
+relationship cours_instrument
+	fromColumn: fait_cours.instrument_id
+	toColumn: dim_instrument.instrument_id
+
+relationship cours_date
+	fromColumn: fait_cours.date_cours
+	toColumn: dim_date.date_jour
+
+relationship portefeuille_instrument
+	fromColumn: fait_portefeuille.instrument_id
+	toColumn: dim_instrument.instrument_id
+
+relationship portefeuille_date
+	fromColumn: fait_portefeuille.date_cours
+	toColumn: dim_date.date_jour
+
+relationship risque_instrument
+	fromColumn: fait_risque.instrument_id
+	toColumn: dim_instrument.instrument_id
