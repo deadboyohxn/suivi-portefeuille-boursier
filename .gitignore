@@ -4,3 +4,7 @@ __pycache__/
 .ipynb_checkpoints/
 data/*
 !data/.gitkeep
+claude.md
+claude/
+.claude/
+powerbi/**/.pbi/
