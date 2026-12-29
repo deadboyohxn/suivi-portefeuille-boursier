@@ -421,3 +421,61 @@ Connecter Power BI à PostgreSQL, construire un modèle en étoile et écrire le
 Trois pages : vue d'ensemble, détail par action, risque vs marché.
 
 ---
+
+## J6 — Power BI : les 3 pages du tableau de bord (29 décembre 2026) ✅
+
+### Objectif
+Construire un tableau de bord lisible en quelques secondes : où en est le portefeuille, comment évolue chaque action, quel risque est pris par rapport au marché.
+
+### Ce qui a été fait
+
+| Page | Question posée | Contenu |
+|---|---|---|
+| Vue d'ensemble | Où en est le portefeuille ? | 4 chiffres clés, valeur et montant investi, poids des secteurs, positions, plus-value par action |
+| Détail par action | Comment évolue cette action ? | 5 chiffres clés, cours et moyennes mobiles, comparaison à l'indice en base 100, drawdown |
+| Risque vs marché | Le rendement paie-t-il le risque ? | nuage rendement / volatilité, bêta, ratio de Sharpe, tableau des indicateurs |
+
+- **8 nouvelles mesures DAX** (19 au total), dont `Base 100`, `Indice de référence (base 100)`, `Rendement annualisé` et `Tendance actuelle`.
+- Thème commun à tout le rapport : `theme_suivi.json`.
+- La page « Contrôle J5 » a été retirée, remplacée par ces 3 pages.
+
+### Résultats
+- **Nouvelles mesures comparées à la base : 17/17 identiques**, sur tout l'historique, en 2019 et en 2025.
+- Rendu des 3 pages vérifié à l'écran dans Power BI Desktop.
+
+Ce que montre le tableau de bord au 28 décembre 2026 :
+- **Technologie : 47,3 % du portefeuille** (Apple et NVIDIA). C'est une concentration à signaler.
+- **NVIDIA et Apple** ont les meilleurs ratios de Sharpe (1,12 et 1,00). Le S&P 500 (0,69) fait mieux que les 6 autres actions.
+- **LVMH** a le plus faible ratio (0,30) et c'est la seule ligne en perte (−806 €).
+
+### Choix techniques et justifications
+
+| Choix | Pourquoi |
+|---|---|
+| Une question par page | Le lecteur sait où regarder ; pas de page fourre-tout. |
+| Base 100 pour comparer l'action et son indice | Un seul axe. Deux axes d'échelles différentes feraient croire à des liens qui n'existent pas. |
+| Base 100 calculée sur la période choisie (`ALLSELECTED`) | Elle repart de la dernière clôture avant la période : la valeur finale correspond exactement à la performance affichée. |
+| Barres triées plutôt que camembert | On compare mieux des longueurs que des angles. |
+| Une couleur fixe par élément | L'action est toujours en bleu, la référence en gris. Le rouge est réservé aux pertes et aux baisses. |
+| Pas de filtre d'année sur la page Risque | Le bêta et le Sharpe portent sur tout l'historique : un filtre donnerait des chiffres de périodes différentes côte à côte. |
+| Page Détail ouverte sur 2026 | Sur 8 ans, les moyennes mobiles se confondent avec le cours. |
+
+### Problèmes rencontrés et solutions
+
+| Problème | Cause | Solution / leçon |
+|---|---|---|
+| « 24K € » au lieu de 24 190 € | Power BI abrège les grands nombres par défaut. | Unité d'affichage fixée à « aucune ». |
+| Lignes de tableau cachées | Visuel trop peu haut. | Hauteurs revues. Toujours vérifier le rendu à l'écran, pas seulement les chiffres. |
+
+### Notions clés retenues
+- **`ALLSELECTED`** : retire le filtre de l'axe du graphique mais garde celui du segment choisi par l'utilisateur.
+- **Lire le nuage rendement / risque** : à volatilité égale, le point le plus haut est le meilleur.
+
+### Limites connues et pistes d'amélioration
+- L'année par défaut (2026) est écrite dans le rapport : à changer en 2027.
+- Séparateurs de nombres (24,190 € ou 24 190 €) : ils suivent la langue régionale de Windows.
+
+### Prochaine étape : J7
+README complet avec résumé en anglais, export PDF, post LinkedIn, pitch de 3 minutes.
+
+---
